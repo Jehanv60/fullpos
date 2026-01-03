@@ -6,12 +6,12 @@ import (
 	"github.com/Jehanv60/model/web"
 )
 
-type BarangService interface {
-	Create(ctx context.Context, request web.BarangCreateRequest, idUser int) web.BarangResponse
-	Update(ctx context.Context, update web.BarangUpdate, idUser int) web.BarangResponse
+type ProductService interface {
+	Create(ctx context.Context, request web.ProductCreateRequest, idUser int) web.ProductResponse
+	Update(ctx context.Context, update web.ProductUpdate, idUser int) web.ProductResponse
 	Delete(ctx context.Context, barangId int, idUser int)
-	FindById(ctx context.Context, barangId int, idUser int) web.BarangResponse
-	FindAll(ctx context.Context, idUser int) []web.BarangResponse
+	FindById(ctx context.Context, barangId int, idUser int) web.ProductResponse
+	FindAll(ctx context.Context, idUser int) []web.ProductResponse
 }
 
 type UserService interface {

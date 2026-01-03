@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"context"
+	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -21,7 +23,6 @@ func NewAuthMiddleware(handler http.Handler) *AuthMiddleware {
 }
 
 func (middleware *AuthMiddleware) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	helper.GoDoEnv()
 	var Token = os.Getenv("Token")
 	url := strings.TrimPrefix(r.URL.Path, "/api/")
 	tokenn, err := r.Cookie(Token)
@@ -30,19 +31,20 @@ func (middleware *AuthMiddleware) ServeHTTP(w http.ResponseWriter, r *http.Reque
 		case "login", "pengguna", "logout":
 			middleware.Handler.ServeHTTP(w, r)
 			return
-		default:
-			if err != nil {
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusUnauthorized)
-				webResponse := web.WebResponse{
-					Code:   http.StatusUnauthorized,
-					Status: "Mohon Untuk Login",
-				}
-				helper.WriteToResponse(w, webResponse)
-				return
-			}
-			middleware.Handler.ServeHTTP(w, r)
-			return
+			// default:
+			// if err != nil {
+			// 	w.Header().Set("Content-Type", "application/json")
+			// 	w.WriteHeader(http.StatusUnauthorized)
+			// 	webResponse := web.WebResponse{
+			// 		Code:   http.StatusUnauthorized,
+			// 		Status: "Mohon Untuk Login",
+			// 	}
+			// 	helper.WriteToResponse(w, webResponse)
+			// 	return
+			// }
+			//ketika cookie sudah punya kemudian ingin post yang lain
+			// middleware.Handler.ServeHTTP(w, r)
+			// return
 		}
 	}
 	if err != nil {
@@ -55,7 +57,7 @@ func (middleware *AuthMiddleware) ServeHTTP(w http.ResponseWriter, r *http.Reque
 		helper.WriteToResponse(w, webResponse)
 		return
 	}
-	_, err = util.Decodetoken(tokenn.Value)
+	rTokenJwt, err := util.DecodeToken(tokenn.Value)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
@@ -66,5 +68,10 @@ func (middleware *AuthMiddleware) ServeHTTP(w http.ResponseWriter, r *http.Reque
 		})
 		return
 	}
-	middleware.Handler.ServeHTTP(w, r)
+	//ini karena id berupa string dari cookies
+	// rAtoi, err := strconv.Atoi(rTokenJwt.Id)
+	// helper.PanicError(err)
+	ctx := context.WithValue(r.Context(), "id", rTokenJwt.Id)
+	log.Println("middleware", rTokenJwt, ctx)
+	middleware.Handler.ServeHTTP(w, r.WithContext(ctx))
 }

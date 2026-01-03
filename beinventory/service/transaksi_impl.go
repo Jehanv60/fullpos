@@ -18,15 +18,15 @@ import (
 
 type TransaksiServiceImpl struct {
 	TransaksiRepository repository.TransaksiRepository
-	BarangRepository    repository.BarangRepository
+	ProductRepository   repository.ProductRepository
 	DB                  *sql.DB
 	Validate            *validator.Validate
 }
 
-func NewTransaksiService(transaksiRepository repository.TransaksiRepository, barangRepository repository.BarangRepository, DB *sql.DB, validate *validator.Validate) TransaksiService {
+func NewTransaksiService(transaksiRepository repository.TransaksiRepository, productRepository repository.ProductRepository, DB *sql.DB, validate *validator.Validate) TransaksiService {
 	return &TransaksiServiceImpl{
 		TransaksiRepository: transaksiRepository,
-		BarangRepository:    barangRepository,
+		ProductRepository:   productRepository,
 		DB:                  DB,
 		Validate:            validate,
 	}
@@ -40,8 +40,8 @@ func (service *TransaksiServiceImpl) Create(ctx context.Context, request web.Tra
 	defer helper.CommitOrRollback(tx)
 	var (
 		zone, _   = time.LoadLocation("Asia/Jakarta")
-		produk    []domain.Product
-		barangb   []domain.Barang
+		produk    []domain.ProductDetail
+		barangb   []domain.Product
 		transaksi = domain.Transaction{}
 		allDetail []map[string]interface{}
 		sum       int
@@ -60,30 +60,30 @@ func (service *TransaksiServiceImpl) Create(ctx context.Context, request web.Tra
 			panic(exception.NewNotEqual(fmt.Sprintf("%s Jumlah Barang Harus Lebih Dari 0", v.KodeProd)))
 		}
 		sum += v.Jumlah
-		barangs := service.BarangRepository.FindByNameRegister(ctx, tx, v.KodeProd, "", idUser)
-		if barangs.KodeBarang != v.KodeProd {
+		barangs := service.ProductRepository.FindByNameRegister(ctx, tx, v.KodeProd, idUser)
+		if barangs.CodeProd != v.KodeProd {
 			panic(exception.NewNotFound(fmt.Sprintf("%s Data Barang Tidak Ada, Mohon Untuk Cek Di Inventory", v.KodeProd)))
 		}
-		total += barangs.JualProd * v.Jumlah
-		barangs.Stok -= v.Jumlah
-		if v.Jumlah > barangs.Stok {
+		total += barangs.SellingPrice * v.Jumlah
+		barangs.Stock -= v.Jumlah
+		if v.Jumlah > barangs.Stock {
 			panic(exception.NewNotEqual(fmt.Sprintf("%s Stok Tidak Cukup", v.KodeProd)))
 		}
 		//jika kode barang sama atau double maka jumlahnya akan digabung dan stok akan dikurangi
 		for _, val := range barangb {
-			if val.KodeBarang == barangs.KodeBarang {
-				barangs.Stok = val.Stok - v.Jumlah
+			if val.CodeProd == barangs.CodeProd {
+				barangs.Stock = val.Stock - v.Jumlah
 			}
 		}
 		detail := map[string]interface{}{
 			"id":       barangs.Id,
 			"jumlah":   v.Jumlah,
-			"kodeprod": barangs.KodeBarang,
+			"kodeprod": barangs.CodeProd,
 		}
 		barangb = append(barangb, barangs)
 		allDetail = append(allDetail, detail)
 	}
-	updated := service.BarangRepository.Updates(ctx, tx, barangb, idUser)
+	updated := service.ProductRepository.Updates(ctx, tx, barangb, idUser)
 	helper.PanicError(updated)
 	data, err := json.Marshal(allDetail)
 	helper.PanicError(err)

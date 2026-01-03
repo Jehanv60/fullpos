@@ -3,15 +3,14 @@ package web
 import "encoding/json"
 
 // alphanumdash berada di util validator.go
-type BarangCreateRequest struct {
-	KodeBarang string `validate:"required,max=100,min=1,alphanum" json:"kodebarang"`
-	JualProd   int    `validate:"required,gte=1" json:"jualprod"`
-	NameProd   string `validate:"required,max=100,min=1,alphanumdash" json:"nameprod"`
-	HargaProd  int    `validate:"required,gte=1" json:"hargaprod"`
-	ProfitProd int    `validate:"required,gte=1" json:"profitprod"`
-	Keterangan string `validate:"required,max=100,min=1,alphanumdash" json:"keterangan"`
-	Stok       int    `validate:"required,gte=1" json:"stok"`
-	IdUser     int    `json:"iduser"`
+type ProductCreateRequest struct {
+	CodeProd     string `validate:"required,max=100,min=1,alphanum" json:"codeprod"`
+	SellingPrice int    `validate:"required,gte=1" json:"sellingprice"`
+	NameProd     string `validate:"required,max=255,min=1,alphanumdash" json:"nameprod"`
+	Price        int    `validate:"required,gte=1" json:"price"`
+	Profit       int    `validate:"gte=1" json:"profit"`
+	Note         string `validate:"required,max=100,min=1,alphanumdash" json:"note"`
+	Stock        int    `validate:"required,gte=1" json:"stock"`
 }
 
 type PenggunaCreateRequest struct {

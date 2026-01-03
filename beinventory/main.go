@@ -17,23 +17,24 @@ import (
 )
 
 func main() {
+	helper.GoDoEnv()
 	DB := app.NewDb()
 	validate := validator.New()
-	barangRepository := repository.NewRepositoryBarang()
-	barangService := service.NewBarangService(barangRepository, DB, validate)
+	productRepository := repository.NewRepositoryProduct()
+	productService := service.NewProductService(productRepository, DB, validate)
 	penggunaRepository := repository.NewRepositoryPengguna()
 	penggunaService := service.NewUserService(penggunaRepository, DB, validate)
 	transaksiRepository := repository.NewRepositoryTransaksi()
-	transaksiService := service.NewTransaksiService(transaksiRepository, barangRepository, DB, validate)
-	barangController := controller.NewBarangController(barangService, penggunaService)
+	transaksiService := service.NewTransaksiService(transaksiRepository, productRepository, DB, validate)
+	productController := controller.NewProductController(productService, penggunaService)
 	penggunaController := controller.NewPenggunaController(penggunaService, validate)
-	transaksiController := controller.NewTransaksiController(transaksiService, penggunaService, barangService)
-	router := app.NewRouter(barangController, penggunaController, transaksiController)
+	transaksiController := controller.NewTransaksiController(transaksiService, penggunaService, productService)
+	router := app.NewRouter(productController, penggunaController, transaksiController)
 	Handler := cors.New(cors.Options{
 		AllowedOrigins:   []string{"http://localhost:3000"},
 		AllowedMethods:   []string{http.MethodGet, http.MethodPost, http.MethodPatch, http.MethodPut, http.MethodDelete},
 		AllowedHeaders:   []string{"*"},
-		AllowCredentials: true, // ← penting kalau kamu pakai cookies
+		AllowCredentials: true, //cookie
 	}).Handler(middleware.NewAuthMiddleware(router))
 	server := http.Server{
 		Addr:    ":8080",

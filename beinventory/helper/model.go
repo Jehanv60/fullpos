@@ -5,17 +5,17 @@ import (
 	"github.com/Jehanv60/model/web"
 )
 
-func ToBarangResponse(barang domain.Barang) web.BarangResponse {
-	return web.BarangResponse{
-		Id:         barang.Id,
-		IdUser:     barang.IdUser,
-		KodeBarang: barang.KodeBarang,
-		NameProd:   barang.NameProd,
-		HargaProd:  barang.HargaProd,
-		JualProd:   barang.JualProd,
-		ProfitProd: barang.ProfitProd,
-		Keterangan: barang.Keterangan,
-		Stok:       barang.Stok,
+func ToProductResponse(product domain.Product) web.ProductResponse {
+	return web.ProductResponse{
+		Id:           product.Id,
+		IdUser:       product.IdUser,
+		CodeProd:     product.CodeProd,
+		NameProd:     product.NameProd,
+		Price:        product.Price,
+		SellingPrice: product.SellingPrice,
+		Profit:       product.Profit,
+		Note:         product.Note,
+		Stock:        product.Stock,
 	}
 }
 
@@ -34,12 +34,12 @@ func ToLoginResponse(token string) web.LoginResponse {
 	}
 }
 
-func ToBarangResponses(barangs []domain.Barang) []web.BarangResponse {
-	var barangResponses []web.BarangResponse
-	for _, barangss := range barangs {
-		barangResponses = append(barangResponses, ToBarangResponse(barangss))
+func ToProductsResponse(products []domain.Product) []web.ProductResponse {
+	var productsResponse []web.ProductResponse
+	for _, v := range products {
+		productsResponse = append(productsResponse, ToProductResponse(v))
 	}
-	return barangResponses
+	return productsResponse
 }
 
 func ToPenggunaResponses(penggunas []domain.Pengguna) []web.UserResponse {

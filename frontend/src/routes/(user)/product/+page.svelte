@@ -18,11 +18,12 @@
   });
 </script>
 
-<div class="p-6">
+<main class="p-6">
   <h1 class="text-2xl font-bold mb-4">Daftar Produk</h1>
   <div class="overflow-x-auto">
     <button
       class="bg-blue-600 rounded-md p-2 text-amber-50 hover:bg-blue-800 transition duration-700"
+      onclick={()=>{goto("/product/create")}}
       >Tambah Product</button
     >
     <table
@@ -68,4 +69,4 @@
       </tbody>
     </table>
   </div>
-</div>
+</main>

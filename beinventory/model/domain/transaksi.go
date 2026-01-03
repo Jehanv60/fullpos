@@ -14,7 +14,7 @@ type Transaction struct {
 	ItemDetailed  json.RawMessage
 }
 
-type Product struct {
+type ProductDetail struct {
 	KodeProd string `json:"kodeprod"`
 	Jumlah   int    `json:"jumlah"`
 }

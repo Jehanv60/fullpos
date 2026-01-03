@@ -4,16 +4,16 @@ import (
 	"encoding/json"
 )
 
-type BarangResponse struct {
-	Id         int    `json:"id"`
-	IdUser     int    `json:"iduser"`
-	KodeBarang string `json:"kodebarang"`
-	NameProd   string `json:"nameprod"`
-	HargaProd  int    `json:"HargaProd"`
-	JualProd   int    `json:"jualprod"`
-	ProfitProd int    `json:"profitprod"`
-	Keterangan string `json:"keterangan"`
-	Stok       int    `json:"stok"`
+type ProductResponse struct {
+	Id           int    `json:"id"`
+	IdUser       int    `json:"iduser"`
+	CodeProd     string `json:"codeprod"`
+	NameProd     string `json:"nameprod"`
+	Price        int    `json:"price"`
+	SellingPrice int    `json:"sellingprice"`
+	Profit       int    `json:"profit"`
+	Note         string `json:"note"`
+	Stock        int    `json:"stock"`
 }
 
 type UserResponse struct {

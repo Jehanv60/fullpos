@@ -2,17 +2,20 @@ package util
 
 import (
 	"errors"
-	"fmt"
 	"os"
 
-	"github.com/Jehanv60/helper"
 	"github.com/golang-jwt/jwt/v5"
 )
 
 var SecretKey string
 
+type AuthJwt struct {
+	Id       string `json:"id"`
+	Username string `json:"username"`
+	jwt.RegisteredClaims
+}
+
 func GenerateToken(claims *jwt.MapClaims) (string, error) {
-	helper.GoDoEnv()
 	SecretKey = os.Getenv("SecretKey")
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	webtoken, err := token.SignedString([]byte(SecretKey))
@@ -22,29 +25,17 @@ func GenerateToken(claims *jwt.MapClaims) (string, error) {
 	return webtoken, nil
 }
 
-func VerifyToken(vertoken string) (*jwt.Token, error) {
-	helper.GoDoEnv()
-	SecretKey = os.Getenv("SecretKey")
-	token, err := jwt.Parse(vertoken, func(token *jwt.Token) (interface{}, error) {
-		if _, isvalid := token.Method.(*jwt.SigningMethodHMAC); !isvalid {
-			return nil, fmt.Errorf("unexpected signing: %v", token.Header["alg"])
+func DecodeToken(tokenStr string) (*AuthJwt, error) {
+	claims := &AuthJwt{}
+	token, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (interface{}, error) {
+		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, errors.New("invalid signing method")
 		}
-		return []byte(SecretKey), nil
+		return []byte(os.Getenv("SecretKey")), nil
 	})
-	if err != nil {
-		return nil, errors.New(err.Error())
-	}
-	return token, nil
-}
 
-func Decodetoken(vertoken string) (jwt.MapClaims, error) {
-	token, err := VerifyToken(vertoken)
-	if err != nil {
-		return nil, err
+	if err != nil || !token.Valid {
+		return nil, errors.New("token tidak valid")
 	}
-	claims, isok := token.Claims.(jwt.MapClaims)
-	if isok && token.Valid {
-		return claims, nil
-	}
-	return token.Header, nil
+	return claims, nil
 }

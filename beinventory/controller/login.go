@@ -16,7 +16,6 @@ func (controller *UserControllerImpl) LoginAuth(w http.ResponseWriter, r *http.R
 	userCreateRequest := web.LoginRequest{}
 	helper.ReadFromBody(r, &userCreateRequest)
 	userData := controller.UserService.LoginAuth(r.Context(), userCreateRequest)
-	helper.GoDoEnv()
 	writeToken := &http.Cookie{
 		Name:     os.Getenv("Token"),
 		Value:    userData.Token,

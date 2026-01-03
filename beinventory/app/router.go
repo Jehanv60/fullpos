@@ -8,14 +8,14 @@ import (
 	"github.com/julienschmidt/httprouter"
 )
 
-func NewRouter(barangController controller.BarangController, penggunaController controller.PenggunaController, transaksiController controller.TransaksiController) *httprouter.Router {
-	//barang
+func NewRouter(productController controller.ProductController, penggunaController controller.PenggunaController, transaksiController controller.TransaksiController) *httprouter.Router {
+	//product
 	router := httprouter.New()
-	router.GET("/api/barang", barangController.FindAll)
-	router.GET("/api/barang/:barangId", barangController.FindById)
-	router.PUT("/api/barang/:barangId", barangController.Update)
-	router.DELETE("/api/barang/:barangId", barangController.Delete)
-	router.POST("/api/barang", barangController.Create)
+	router.GET("/api/product", productController.FindAll)
+	router.GET("/api/product/:productId", productController.FindById)
+	router.PUT("/api/product/:productId", productController.Update)
+	router.DELETE("/api/product/:productId", productController.Delete)
+	router.POST("/api/product", productController.Create)
 	//pengguna
 	router.GET("/api/pengguna", penggunaController.FindAll)
 	router.GET("/api/pengguna/:penggunaId", penggunaController.FindById)

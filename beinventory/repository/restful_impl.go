@@ -7,15 +7,15 @@ import (
 	"github.com/Jehanv60/model/domain"
 )
 
-type BarangRepository interface {
-	Save(ctx context.Context, tx *sql.Tx, barang domain.Barang, idUser int) domain.Barang
-	Update(ctx context.Context, tx *sql.Tx, barang domain.Barang, idUser int) domain.Barang
-	Updates(ctx context.Context, tx *sql.Tx, barang []domain.Barang, idUser int) error
-	Delete(ctx context.Context, tx *sql.Tx, barang domain.Barang, idUser int)
-	FindById(ctx context.Context, tx *sql.Tx, barangId int, idUser int) domain.Barang
-	FindByNameRegister(ctx context.Context, tx *sql.Tx, kodeBarang string, barangName string, idUser int) domain.Barang
-	FindByNameUpdate(ctx context.Context, tx *sql.Tx, kodeBarang string, barangName string, idUser int) domain.Barang
-	FindAll(ctx context.Context, tx *sql.Tx, idUser int) []domain.Barang
+type ProductRepository interface {
+	Save(ctx context.Context, tx *sql.Tx, product domain.Product, idUser int) domain.Product
+	Update(ctx context.Context, tx *sql.Tx, product domain.Product, idUser int) domain.Product
+	Updates(ctx context.Context, tx *sql.Tx, product []domain.Product, idUser int) error
+	Delete(ctx context.Context, tx *sql.Tx, product domain.Product, idUser int)
+	FindById(ctx context.Context, tx *sql.Tx, productId int, idUser int) domain.Product
+	FindByNameRegister(ctx context.Context, tx *sql.Tx, codeproduct string, idUser int) domain.Product
+	FindByIdCode(ctx context.Context, tx *sql.Tx, codeproduct string, productId int, idUser int) domain.Product
+	FindAll(ctx context.Context, tx *sql.Tx, idUser int) []domain.Product
 }
 
 type PenggunaRepository interface {

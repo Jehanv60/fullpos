@@ -10,7 +10,6 @@ import (
 )
 
 func Logout(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
-	helper.GoDoEnv()
 	hehe := &http.Cookie{
 		Name:     os.Getenv("Token"),
 		Path:     "/",
