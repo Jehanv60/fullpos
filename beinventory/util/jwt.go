@@ -10,7 +10,7 @@ import (
 var SecretKey string
 
 type AuthJwt struct {
-	Id       string `json:"id"`
+	Id       int    `json:"id"`
 	Username string `json:"username"`
 	jwt.RegisteredClaims
 }

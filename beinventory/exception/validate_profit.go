@@ -1,11 +1,15 @@
 package exception
 
 type NotEqual struct {
-	Error string
+	Message string
 }
 
-func NewNotEqual(error string) NotEqual {
+func (e NotEqual) Error() string {
+	return e.Message
+}
+
+func NewNotEqual(message string) NotEqual {
 	return NotEqual{
-		Error: error,
+		Message: message,
 	}
 }

@@ -15,7 +15,13 @@ import (
 func (controller *UserControllerImpl) LoginAuth(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
 	userCreateRequest := web.LoginRequest{}
 	helper.ReadFromBody(r, &userCreateRequest)
-	userData := controller.UserService.LoginAuth(r.Context(), userCreateRequest)
+
+	userData, err := controller.UserService.LoginAuth(r.Context(), userCreateRequest)
+	if err != nil {
+		controller.renderErrorResponse(w, err)
+		return
+	}
+
 	writeToken := &http.Cookie{
 		Name:     os.Getenv("Token"),
 		Value:    userData.Token,

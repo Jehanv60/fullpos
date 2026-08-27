@@ -16,6 +16,10 @@ func ToProductResponse(product domain.Product) web.ProductResponse {
 		Profit:       product.Profit,
 		Note:         product.Note,
 		Stock:        product.Stock,
+		UserCreated:  product.UserCreated,
+		CreatedAt:    product.CreatedAt,
+		DeletedAt:    product.DeletedAt,
+		IsActive:     product.IsActive,
 	}
 }
 

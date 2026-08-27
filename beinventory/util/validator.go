@@ -17,29 +17,37 @@ func ValidateAlphanumdash(fl validator.FieldLevel) bool {
 	return result
 }
 
-func ErrValidateSelf(err error) {
-	var errValTag []error
+func ValidateRequest(err error) error {
+	ErrorResponse := exception.ErrorResponse{}
 	if err != nil {
 		for _, errVal := range err.(validator.ValidationErrors) {
-			var errCatch error
-			switch errVal.Tag() {
-			case "alphanumdash":
-				errCatch = fmt.Errorf("%s:Format Tidak Boleh Pakai Simbol", errVal.Field())
-			case "email":
-				errCatch = fmt.Errorf("%s:Format Harus Email", errVal.Field())
-			case "required":
-				errCatch = fmt.Errorf("%s:Tidak Boleh Kosong", errVal.Field())
-			case "alphanum":
-				errCatch = fmt.Errorf("%s:Tidak Boleh Spasi dan Simbol", errVal.Field())
-			case "gte":
-				errCatch = fmt.Errorf("%s:Angka Tidak Boleh Mines", errVal.Field())
-			case "lte":
-				errCatch = fmt.Errorf("%s:Angka Tidak Boleh Melebihi %s", errVal.Field(), errVal.Param())
-			default:
-				errCatch = fmt.Errorf("error Pada Field: %s Dan Err :%s", errVal.Field(), errVal)
-			}
-			errValTag = append(errValTag, errCatch)
+			errMsg := getErrorMessage(errVal)
+			ErrorResponse.Errors = append(ErrorResponse.Errors, exception.ErrorDetail{
+				Field: errVal.Field(),
+				Err:   errMsg,
+			})
 		}
-		panic(exception.NewValidateFound(errValTag))
+		ErrorResponse.Message = fmt.Sprintf("Validation Error")
+		return &ErrorResponse
+	}
+	return nil
+}
+
+func getErrorMessage(errVal validator.FieldError) string {
+	switch errVal.Tag() {
+	case "alphanumdash":
+		return fmt.Sprintf("%s:Format Tidak Boleh Pakai Simbol", errVal.Field())
+	case "email":
+		return fmt.Sprintf("%s:Format Harus Email", errVal.Field())
+	case "required":
+		return fmt.Sprintf("%s:Tidak Boleh Kosong", errVal.Field())
+	case "alphanum":
+		return fmt.Sprintf("%s:Tidak Boleh Spasi dan Simbol", errVal.Field())
+	case "gte":
+		return fmt.Sprintf("%s:Angka Tidak Boleh Mines", errVal.Field())
+	case "lte":
+		return fmt.Sprintf("%s:Angka Tidak Boleh Melebihi %s", errVal.Field(), errVal.Param())
+	default:
+		return fmt.Sprintf("error Pada Field: %s Dan Err :%s", errVal.Field(), errVal)
 	}
 }

@@ -1,6 +1,8 @@
 package web
 
-import "encoding/json"
+import (
+	"encoding/json"
+)
 
 // alphanumdash berada di util validator.go
 type ProductCreateRequest struct {
@@ -8,9 +10,13 @@ type ProductCreateRequest struct {
 	SellingPrice int    `validate:"required,gte=1" json:"sellingprice"`
 	NameProd     string `validate:"required,max=255,min=1,alphanumdash" json:"nameprod"`
 	Price        int    `validate:"required,gte=1" json:"price"`
-	Profit       int    `validate:"gte=1" json:"profit"`
-	Note         string `validate:"required,max=100,min=1,alphanumdash" json:"note"`
-	Stock        int    `validate:"required,gte=1" json:"stock"`
+	// Profit       int        `json:"profit"`
+	Note  string `validate:"required,max=100,min=1,alphanumdash" json:"note"`
+	Stock int    `validate:"required,gte=1" json:"stock"`
+	// UserCreated string     `json:"usercreated"`
+	// CreatedAt   time.Time  `json:"createdat"`
+	// DeletedAt   *time.Time `json:"deletedat"`
+	// IsActive    bool       `json:"isactive"`
 }
 
 type PenggunaCreateRequest struct {

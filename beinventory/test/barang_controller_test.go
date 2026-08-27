@@ -46,14 +46,14 @@ func NewDBTest() *sql.DB {
 func setupRouter(*sql.DB) http.Handler {
 	DB := app.NewDb()
 	validate := validator.New()
-	barangRepository := repository.NewRepositoryBarang()
-	barangService := service.NewBarangService(barangRepository, DB, validate)
+	barangRepository := repository.NewRepositoryProduct()
+	barangService := service.NewProductService(barangRepository, DB, validate)
 	penggunaRepository := repository.NewRepositoryPengguna()
-	penggunaService := service.NewPenggunaService(penggunaRepository, DB, validate)
+	penggunaService := service.NewUserService(penggunaRepository, DB, validate)
 	transaksiRepository := repository.NewRepositoryTransaksi()
 	transaksiService := service.NewTransaksiService(transaksiRepository, barangRepository, DB, validate)
-	barangController := controller.NewBarangController(barangService, penggunaService)
-	penggunaController := controller.NewPenggunaController(penggunaService)
+	barangController := controller.NewProductController(barangService, penggunaService)
+	penggunaController := controller.NewPenggunaController(penggunaService, validate)
 	transaksiController := controller.NewTransaksiController(transaksiService, penggunaService, barangService)
 	router := app.NewRouter(barangController, penggunaController, transaksiController)
 	return middleware.NewAuthMiddleware(router)
@@ -63,8 +63,8 @@ func TestCreateSucces(t *testing.T) {
 	db := NewDBTest()
 	truncateDB(db)
 	router := setupRouter(db)
-	requestBody := strings.NewReader(`{"nameprod": "Surya", "HargaProd": 1000,"keterangan": "test", "stok":20}`)
-	request := httptest.NewRequest(http.MethodPost, "http://localhost:3000/api/barang", requestBody)
+	requestBody := strings.NewReader(`{"nameprod": "Surya", "proce": 1000,"note": "test", "stock":20}`)
+	request := httptest.NewRequest(http.MethodPost, "http://localhost:3000/api/product", requestBody)
 	request.Header.Add("Content-Type", "application/json")
 	request.Header.Add("X-API-Key", "Rahasia")
 	recorder := httptest.NewRecorder()
@@ -78,17 +78,17 @@ func TestCreateSucces(t *testing.T) {
 	assert.Equal(t, 200, int(responseBody["code"].(float64))) //alternatif convert 200 menjadi float64(200)
 	assert.Equal(t, "Ok", responseBody["status"])
 	assert.Equal(t, "Surya", responseBody["data"].(map[string]interface{})["nameprod"])
-	assert.Equal(t, 1000, int(responseBody["data"].(map[string]interface{})["HargaProd"].(float64)))
-	assert.Equal(t, "test", responseBody["data"].(map[string]interface{})["keterangan"])
-	assert.Equal(t, 20, int(responseBody["data"].(map[string]interface{})["stok"].(float64)))
+	assert.Equal(t, 1000, int(responseBody["data"].(map[string]interface{})["price"].(float64)))
+	assert.Equal(t, "test", responseBody["data"].(map[string]interface{})["note"])
+	assert.Equal(t, 20, int(responseBody["data"].(map[string]interface{})["stock"].(float64)))
 }
 
 func TestCreateFailed(t *testing.T) {
 	db := NewDBTest()
 	truncateDB(db)
 	router := setupRouter(db)
-	requestBody := strings.NewReader(`{"nameprod": "", "HargaProd": 0,"keterangan": "","stok":0}`)
-	request := httptest.NewRequest(http.MethodPost, "http://localhost:3000/api/barang", requestBody)
+	requestBody := strings.NewReader(`{"nameprod": "", "price": 0,"note": "","stock":0}`)
+	request := httptest.NewRequest(http.MethodPost, "http://localhost:3000/api/product", requestBody)
 	request.Header.Add("Content-Type", "application/json")
 	request.Header.Add("X-API-Key", "Rahasia")
 	recorder := httptest.NewRecorder()
@@ -108,16 +108,16 @@ func TestUpdateSucces(t *testing.T) {
 	truncateDB(db)
 
 	tx, _ := db.Begin()
-	barangRepository := repository.NewRepositoryBarang()
-	barang := barangRepository.Save(context.Background(), tx, domain.Barang{
-		NameProd:   "lala",
-		HargaProd:  10,
-		Keterangan: "gg",
-	}, 107)
+	productRepository := repository.NewRepositoryProduct()
+	product := productRepository.Save(context.Background(), tx, domain.Product{
+		NameProd: "lala",
+		Price:    10,
+		Note:     "gg",
+	})
 	tx.Commit()
 	router := setupRouter(db)
-	requestBody := strings.NewReader(`{"nameprod": "hehe", "HargaProd": 2000,"keterangan": "rokok","stok";10}`)
-	request := httptest.NewRequest(http.MethodPut, "http://localhost:3000/api/barang/"+strconv.Itoa(barang.Id), requestBody)
+	requestBody := strings.NewReader(`{"nameprod": "hehe", "price": 2000,"note": "rokok","stock";10}`)
+	request := httptest.NewRequest(http.MethodPut, "http://localhost:3000/api/product/"+strconv.Itoa(product.Id), requestBody)
 	request.Header.Add("Content-Type", "application/json")
 	request.Header.Add("X-API-Key", "Rahasia")
 	recorder := httptest.NewRecorder()
@@ -132,10 +132,10 @@ func TestUpdateSucces(t *testing.T) {
 	assert.Equal(t, 200, int(responseBody["code"].(float64))) //alternatif convert 200 menjadi float64(200)
 	assert.Equal(t, "Ok", responseBody["status"])
 	//klu udemy code menjadi assert.Equal(t, barang.Id, int(responseBody["data"].(map[string]interface{})["id"].(float64)))
-	assert.Equal(t, float64(barang.Id), responseBody["data"].(map[string]interface{})["id"])
+	assert.Equal(t, float64(product.Id), responseBody["data"].(map[string]interface{})["id"])
 	assert.Equal(t, "hehe", responseBody["data"].(map[string]interface{})["nameprod"])
-	assert.Equal(t, 2000, int(responseBody["data"].(map[string]interface{})["HargaProd"].(float64)))
-	assert.Equal(t, "rokok", responseBody["data"].(map[string]interface{})["keterangan"])
+	assert.Equal(t, 2000, int(responseBody["data"].(map[string]interface{})["Price"].(float64)))
+	assert.Equal(t, "rokok", responseBody["data"].(map[string]interface{})["Note"])
 	assert.Equal(t, 10, int(responseBody["data"].(map[string]interface{})["stok"].(float64)))
 }
 
@@ -144,16 +144,16 @@ func TestUpdateFailed(t *testing.T) {
 	truncateDB(db)
 
 	tx, _ := db.Begin()
-	barangRepository := repository.NewRepositoryBarang()
-	barang := barangRepository.Save(context.Background(), tx, domain.Barang{
-		NameProd:   "lala",
-		HargaProd:  10,
-		Keterangan: "gg",
-	}, 107)
+	barangRepository := repository.NewRepositoryProduct()
+	barang := barangRepository.Save(context.Background(), tx, domain.Product{
+		NameProd: "lala",
+		Price:    10,
+		Note:     "gg",
+	})
 	tx.Commit()
 	router := setupRouter(db)
-	requestBody := strings.NewReader(`{"nameprod": "", "HargaProd": 0,"keterangan": "","stok":10}`)
-	request := httptest.NewRequest(http.MethodPut, "http://localhost:3000/api/barang/"+strconv.Itoa(barang.Id), requestBody)
+	requestBody := strings.NewReader(`{"nameprod": "", "Price": 0,"Note": "","stok":10}`)
+	request := httptest.NewRequest(http.MethodPut, "http://localhost:3000/api/product/"+strconv.Itoa(barang.Id), requestBody)
 	request.Header.Add("Content-Type", "application/json")
 	request.Header.Add("X-API-Key", "Rahasia")
 	recorder := httptest.NewRecorder()
@@ -174,17 +174,17 @@ func TestGetBarangSucces(t *testing.T) {
 	truncateDB(db)
 
 	tx, _ := db.Begin()
-	barangRepository := repository.NewRepositoryBarang()
-	barang := barangRepository.Save(context.Background(), tx, domain.Barang{
-		NameProd:   "lala",
-		HargaProd:  10,
-		Keterangan: "gg",
-		Stok:       10,
-	}, 107)
+	barangRepository := repository.NewRepositoryProduct()
+	barang := barangRepository.Save(context.Background(), tx, domain.Product{
+		NameProd: "lala",
+		Price:    10,
+		Note:     "gg",
+		Stock:    10,
+	})
 
 	tx.Commit()
 	router := setupRouter(db)
-	request := httptest.NewRequest(http.MethodGet, "http://localhost:3000/api/barang/"+strconv.Itoa(barang.Id), nil)
+	request := httptest.NewRequest(http.MethodGet, "http://localhost:3000/api/product/"+strconv.Itoa(barang.Id), nil)
 	request.Header.Add("X-API-Key", "Rahasia")
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, request)
@@ -200,9 +200,9 @@ func TestGetBarangSucces(t *testing.T) {
 	//klu udemy code menjadi assert.Equal(t, barang.Id, int(responseBody["data"].(map[string]interface{})["id"].(float64)))
 	assert.Equal(t, float64(barang.Id), responseBody["data"].(map[string]interface{})["id"])
 	assert.Equal(t, barang.NameProd, responseBody["data"].(map[string]interface{})["nameprod"])
-	assert.Equal(t, barang.HargaProd, int(responseBody["data"].(map[string]interface{})["HargaProd"].(float64)))
-	assert.Equal(t, barang.Keterangan, responseBody["data"].(map[string]interface{})["keterangan"])
-	assert.Equal(t, barang.Stok, int(responseBody["data"].(map[string]interface{})["stok"].(float64)))
+	assert.Equal(t, barang.Price, int(responseBody["data"].(map[string]interface{})["Price"].(float64)))
+	assert.Equal(t, barang.Note, responseBody["data"].(map[string]interface{})["Note"])
+	assert.Equal(t, barang.Stock, int(responseBody["data"].(map[string]interface{})["stok"].(float64)))
 }
 
 func TestGetBarangFailed(t *testing.T) {
@@ -230,12 +230,12 @@ func TestDeleteSucces(t *testing.T) {
 	truncateDB(db)
 
 	tx, _ := db.Begin()
-	barangRepository := repository.NewRepositoryBarang()
-	barang := barangRepository.Save(context.Background(), tx, domain.Barang{
-		NameProd:   "lala",
-		HargaProd:  10,
-		Keterangan: "gg",
-	}, 107)
+	barangRepository := repository.NewRepositoryProduct()
+	barang := barangRepository.Save(context.Background(), tx, domain.Product{
+		NameProd: "lala",
+		Price:    10,
+		Note:     "gg",
+	})
 	tx.Commit()
 	router := setupRouter(db)
 	request := httptest.NewRequest(http.MethodDelete, "http://localhost:3000/api/barang/"+strconv.Itoa(barang.Id), nil)
@@ -278,24 +278,24 @@ func TestListBarangSucces(t *testing.T) {
 	truncateDB(db)
 
 	tx, _ := db.Begin()
-	barangRepository := repository.NewRepositoryBarang()
-	barang := barangRepository.Save(context.Background(), tx, domain.Barang{
-		NameProd:   "lala",
-		HargaProd:  10,
-		Keterangan: "gg",
-		Stok:       20,
-	}, 107)
+	barangRepository := repository.NewRepositoryProduct()
+	barang := barangRepository.Save(context.Background(), tx, domain.Product{
+		NameProd: "lala",
+		Price:    10,
+		Note:     "gg",
+		Stock:    20,
+	})
 
-	barang1 := barangRepository.Save(context.Background(), tx, domain.Barang{
-		NameProd:   "lala1",
-		HargaProd:  101,
-		Keterangan: "gg1",
-		Stok:       30,
-	}, 107)
+	barang1 := barangRepository.Save(context.Background(), tx, domain.Product{
+		NameProd: "lala1",
+		Price:    101,
+		Note:     "gg1",
+		Stock:    30,
+	})
 	tx.Commit()
 	router := setupRouter(db)
 
-	request := httptest.NewRequest(http.MethodGet, "http://localhost:3000/api/barang", nil)
+	request := httptest.NewRequest(http.MethodGet, "http://localhost:3000/api/product", nil)
 	request.Header.Add("Content-Type", "application/json")
 	request.Header.Add("X-API-Key", "Rahasia")
 	recorder := httptest.NewRecorder()
@@ -321,7 +321,7 @@ func TestUnauthorized(t *testing.T) {
 	db := NewDBTest()
 	truncateDB(db)
 	router := setupRouter(db)
-	request := httptest.NewRequest(http.MethodGet, "http://localhost:3000/api/barang", nil)
+	request := httptest.NewRequest(http.MethodGet, "http://localhost:3000/api/product", nil)
 	request.Header.Add("Content-Type", "application/json")
 	request.Header.Add("X-API-Key", "salah")
 	recorder := httptest.NewRecorder()

@@ -1,5 +1,7 @@
 package domain
 
+import "time"
+
 type Product struct {
 	Id           int
 	IdUser       int
@@ -10,4 +12,8 @@ type Product struct {
 	Profit       int
 	Note         string
 	Stock        int
+	UserCreated  string
+	CreatedAt    time.Time
+	DeletedAt    *time.Time
+	IsActive     bool
 }

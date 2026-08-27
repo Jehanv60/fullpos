@@ -2,18 +2,23 @@ package web
 
 import (
 	"encoding/json"
+	"time"
 )
 
 type ProductResponse struct {
-	Id           int    `json:"id"`
-	IdUser       int    `json:"iduser"`
-	CodeProd     string `json:"codeprod"`
-	NameProd     string `json:"nameprod"`
-	Price        int    `json:"price"`
-	SellingPrice int    `json:"sellingprice"`
-	Profit       int    `json:"profit"`
-	Note         string `json:"note"`
-	Stock        int    `json:"stock"`
+	Id           int        `json:"id"`
+	IdUser       int        `json:"iduser"`
+	CodeProd     string     `json:"codeprod"`
+	NameProd     string     `json:"nameprod"`
+	Price        int        `json:"price"`
+	SellingPrice int        `json:"sellingprice"`
+	Profit       int        `json:"profit"`
+	Note         string     `json:"note"`
+	Stock        int        `json:"stock"`
+	UserCreated  string     `json:"usercreated"`
+	CreatedAt    time.Time  `json:"createdat"`
+	DeletedAt    *time.Time `json:"deletedat"`
+	IsActive     bool       `json:"isactive"`
 }
 
 type UserResponse struct {

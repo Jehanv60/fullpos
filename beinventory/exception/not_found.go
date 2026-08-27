@@ -1,11 +1,15 @@
 package exception
 
 type NotFound struct {
-	Error string
+	Message string
 }
 
-func NewNotFound(error string) NotFound {
+func (e NotFound) Error() string {
+	return e.Message
+}
+
+func NewNotFound(message string) NotFound {
 	return NotFound{
-		Error: error,
+		Message: message,
 	}
 }

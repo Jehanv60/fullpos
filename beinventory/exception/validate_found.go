@@ -1,11 +1,15 @@
 package exception
 
 type ValidateFound struct {
-	Error []error
+	Errors []error
+}
+
+func (e ValidateFound) Error() string {
+	return "Validation Error"
 }
 
 func NewValidateFound(errCatch []error) ValidateFound {
 	return ValidateFound{
-		Error: errCatch,
+		Errors: errCatch,
 	}
 }

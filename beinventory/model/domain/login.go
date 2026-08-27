@@ -1,7 +1,7 @@
 package domain
 
 type Login struct {
-	Id       string
+	Id       int
 	Username string
 	Password string
 }

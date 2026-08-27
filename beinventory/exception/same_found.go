@@ -1,11 +1,15 @@
 package exception
 
 type SameFound struct {
-	Error string
+	Message string
 }
 
-func NewSameFound(error string) SameFound {
+func (e SameFound) Error() string {
+	return e.Message
+}
+
+func NewSameFound(message string) SameFound {
 	return SameFound{
-		Error: error,
+		Message: message,
 	}
 }

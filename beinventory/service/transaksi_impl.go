@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/Jehanv60/exception"
@@ -32,82 +33,141 @@ func NewTransaksiService(transaksiRepository repository.TransaksiRepository, pro
 	}
 }
 
-func (service *TransaksiServiceImpl) Create(ctx context.Context, request web.TransactionCreateRequest, idUser int) web.TransaksiResponse {
+func (service *TransaksiServiceImpl) getMissingItems(requested map[string]int, found []domain.Product) []string {
+	foundMap := make(map[string]bool)
+	for _, p := range found {
+		foundMap[p.CodeProd] = true
+	}
+	var missing []string
+	for code := range requested {
+		if !foundMap[code] {
+			missing = append(missing, code)
+		}
+	}
+	return missing
+}
+
+func (service *TransaksiServiceImpl) Create(ctx context.Context, request web.TransactionCreateRequest, authContext *domain.Login) (web.TransaksiResponse, error) {
 	err := service.Validate.Struct(request)
-	util.ErrValidateSelf(err)
+	err = util.ValidateRequest(err)
+	if err != nil {
+		return web.TransaksiResponse{}, err
+	}
+
 	tx, err := service.DB.Begin()
-	helper.PanicError(err)
+	if err != nil {
+		return web.TransaksiResponse{}, err
+	}
 	defer helper.CommitOrRollback(tx)
+
 	var (
 		zone, _   = time.LoadLocation("Asia/Jakarta")
 		produk    []domain.ProductDetail
 		barangb   []domain.Product
-		transaksi = domain.Transaction{}
 		allDetail []map[string]interface{}
+		codes     []string
 		sum       int
 		total     int
 	)
-	prodJson := json.Unmarshal([]byte(request.Barang), &produk)
-	helper.PanicError(prodJson)
-	if len(produk) < 1 {
-		panic(exception.NewNotFound("JSON Produk Kosong"))
+
+	err = json.Unmarshal([]byte(request.Barang), &produk)
+	if err != nil {
+		return web.TransaksiResponse{}, err
 	}
-	for _, v := range produk {
-		if v.KodeProd == "" {
-			panic(exception.NewNotFound("Kode Barang Kosong"))
+
+	if len(produk) < 1 {
+		return web.TransaksiResponse{}, exception.NewNotFound("Daftar barang belanjaan kosong")
+	}
+
+	// LOOP 1: Validasi input & Agregasi Qty
+	qtyMap := make(map[string]int)
+	for _, item := range produk {
+		if item.KodeProd == "" {
+			return web.TransaksiResponse{}, exception.NewNotFound("Ada kode barang yang kosong")
 		}
-		if v.Jumlah <= 0 {
-			panic(exception.NewNotEqual(fmt.Sprintf("%s Jumlah Barang Harus Lebih Dari 0", v.KodeProd)))
+		if item.Jumlah <= 0 {
+			return web.TransaksiResponse{}, exception.NewNotEqual(fmt.Sprintf("Barang [%s]: jumlah harus lebih dari 0", item.KodeProd))
 		}
-		sum += v.Jumlah
-		barangs := service.ProductRepository.FindByNameRegister(ctx, tx, v.KodeProd, idUser)
-		if barangs.CodeProd != v.KodeProd {
-			panic(exception.NewNotFound(fmt.Sprintf("%s Data Barang Tidak Ada, Mohon Untuk Cek Di Inventory", v.KodeProd)))
+		if _, exists := qtyMap[item.KodeProd]; !exists {
+			codes = append(codes, item.KodeProd)
 		}
-		total += barangs.SellingPrice * v.Jumlah
-		barangs.Stock -= v.Jumlah
-		if v.Jumlah > barangs.Stock {
-			panic(exception.NewNotEqual(fmt.Sprintf("%s Stok Tidak Cukup", v.KodeProd)))
+		qtyMap[item.KodeProd] += item.Jumlah
+	}
+
+	// HIT DATABASE SEKALI SAJA (Bulk Fetch)
+	dbProducts, err := service.ProductRepository.FindByCodes(ctx, tx, codes, authContext.Id)
+	if err != nil {
+		return web.TransaksiResponse{}, err
+	}
+
+	// Cek jika ada barang yang tidak ditemukan
+	if len(dbProducts) != len(qtyMap) {
+		missing := service.getMissingItems(qtyMap, dbProducts)
+		return web.TransaksiResponse{}, exception.NewNotFound(fmt.Sprintf("Barang tidak ditemukan: %s", strings.Join(missing, ", ")))
+	}
+
+	// LOOP 2: Kalkulasi & Update Inventory
+	for _, dbProduct := range dbProducts {
+		jumlahDiminta := qtyMap[dbProduct.CodeProd]
+		if dbProduct.Stock < jumlahDiminta {
+			return web.TransaksiResponse{}, exception.NewNotEqual(fmt.Sprintf("Stok %s tidak cukup (Sisa: %d)", dbProduct.CodeProd, dbProduct.Stock))
 		}
-		//jika kode barang sama atau double maka jumlahnya akan digabung dan stok akan dikurangi
-		for _, val := range barangb {
-			if val.CodeProd == barangs.CodeProd {
-				barangs.Stock = val.Stock - v.Jumlah
-			}
-		}
+
+		sum += jumlahDiminta
+		total += dbProduct.SellingPrice * jumlahDiminta
+		dbProduct.Stock -= jumlahDiminta
+
 		detail := map[string]interface{}{
-			"id":       barangs.Id,
-			"jumlah":   v.Jumlah,
-			"kodeprod": barangs.CodeProd,
+			"id":       dbProduct.Id,
+			"jumlah":   jumlahDiminta,
+			"kodeprod": dbProduct.CodeProd,
 		}
-		barangb = append(barangb, barangs)
+
+		barangb = append(barangb, dbProduct)
 		allDetail = append(allDetail, detail)
 	}
-	updated := service.ProductRepository.Updates(ctx, tx, barangb, idUser)
-	helper.PanicError(updated)
+
+	updated := service.ProductRepository.Updates(ctx, tx, barangb, authContext.Id)
+	if updated != nil {
+		return web.TransaksiResponse{}, updated
+	}
+
 	data, err := json.Marshal(allDetail)
-	helper.PanicError(err)
-	transaksi = domain.Transaction{
-		IdUser:  idUser,
+	if err != nil {
+		return web.TransaksiResponse{}, err
+	}
+
+	currentTime := time.Now().UTC().In(zone)
+
+	transaksi := domain.Transaction{
+		IdUser:  authContext.Id,
 		Jumlah:  sum,
 		Bayar:   request.Bayar,
-		Tanggal: time.Now().UTC().In(zone).Format(("2006-01-02 15:04:05")),
+		Tanggal: currentTime.Format("2006-01-02 15:04:05"),
+		Total:   total,
 	}
+
 	transaksi.ItemDetailed = data
-	transaksi.Total = total
+
 	if transaksi.Bayar < transaksi.Total {
-		panic(exception.NewNotEqual(fmt.Sprintf("Uang Gak Cukup kurang Rp %v", transaksi.Total-transaksi.Bayar)))
+		return web.TransaksiResponse{}, exception.NewNotEqual(fmt.Sprintf("Uang tidak cukup, kurang Rp %v", transaksi.Total-transaksi.Bayar))
 	}
+
 	transaksi.Kembali = transaksi.Bayar - transaksi.Total
-	countId := service.TransaksiRepository.CodeSell(ctx, tx, idUser)
-	transaksi.KodePenjualan = fmt.Sprintf("PJ/%v/%s", util.ChangeMonth(countId), time.Now().UTC().In(zone).Format(("06-01-02")))
-	transaksi = service.TransaksiRepository.Save(ctx, tx, transaksi, idUser)
-	return helper.ToTransaksiResponse(transaksi)
+	countId := service.TransaksiRepository.CodeSell(ctx, tx, authContext.Id)
+	transaksi.KodePenjualan = fmt.Sprintf("PJ/%v/%s", util.ChangeMonth(countId), currentTime.Format("06-01-02"))
+
+	transaksi = service.TransaksiRepository.Save(ctx, tx, transaksi, authContext.Id)
+	return helper.ToTransaksiResponse(transaksi), nil
 }
-func (service *TransaksiServiceImpl) ReportAll(ctx context.Context, idUser int) []web.TransaksiResponse {
+
+func (service *TransaksiServiceImpl) ReportAll(ctx context.Context, idUser int) ([]web.TransaksiResponse, error) {
 	tx, err := service.DB.Begin()
-	helper.PanicError(err)
+	if err != nil {
+		return nil, err
+	}
 	defer helper.CommitOrRollback(tx)
+
 	transaksi := service.TransaksiRepository.ReportAll(ctx, tx, idUser)
-	return helper.ToTransaksiResponses(transaksi)
+	return helper.ToTransaksiResponses(transaksi), nil
 }

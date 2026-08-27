@@ -1,9 +1,11 @@
 package controller
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 
+	"github.com/Jehanv60/exception"
 	"github.com/Jehanv60/helper"
 	"github.com/Jehanv60/model/web"
 	"github.com/Jehanv60/service"
@@ -23,22 +25,78 @@ func NewPenggunaController(UserService service.UserService, validate *validator.
 	}
 }
 
+// Helper untuk merender error secara konsisten
+func (controller *UserControllerImpl) renderErrorResponse(w http.ResponseWriter, err error) {
+	w.Header().Set("Content-Type", "application/json")
+
+	var validationErr *exception.ErrorResponse
+	if errors.As(err, &validationErr) {
+		w.WriteHeader(http.StatusBadRequest)
+		helper.WriteToResponse(w, web.WebResponse{
+			Code:   http.StatusBadRequest,
+			Status: "Validation Error",
+			Data:   validationErr.Errors,
+		})
+		return
+	}
+
+	var notFoundErr exception.NotFound
+	if errors.As(err, &notFoundErr) {
+		w.WriteHeader(http.StatusNotFound)
+		helper.WriteToResponse(w, web.WebResponse{
+			Code:   http.StatusNotFound,
+			Status: "Not Found",
+			Data:   notFoundErr.Message,
+		})
+		return
+	}
+
+	var sameFoundErr exception.SameFound
+	if errors.As(err, &sameFoundErr) {
+		w.WriteHeader(http.StatusConflict)
+		helper.WriteToResponse(w, web.WebResponse{
+			Code:   http.StatusConflict,
+			Status: "Conflict",
+			Data:   sameFoundErr.Message,
+		})
+		return
+	}
+
+	w.WriteHeader(http.StatusInternalServerError)
+	helper.WriteToResponse(w, web.WebResponse{
+		Code:   http.StatusInternalServerError,
+		Status: "Internal Server Error",
+		Data:   err.Error(),
+	})
+}
+
 // Create implements PenggunaController.
 func (controller *UserControllerImpl) Create(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
 	penggunaCreateRequest := web.PenggunaCreateRequest{}
 	helper.ReadFromBody(r, &penggunaCreateRequest)
-	controller.UserService.Create(r.Context(), penggunaCreateRequest)
+
+	rCreate, err := controller.UserService.Create(r.Context(), penggunaCreateRequest)
+	if err != nil {
+		controller.renderErrorResponse(w, err)
+		return
+	}
+
 	webResponse := web.WebResponse{
-		Code:   200,
+		Code:   http.StatusCreated,
 		Status: "Ok",
-		Data:   "Data Berhasil Ditambahkan",
+		Data:   rCreate,
 	}
 	helper.WriteToResponse(w, webResponse)
 }
 
 // FindAll implements PenggunaController.
 func (controller *UserControllerImpl) FindAll(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
-	penggunaResponse := controller.UserService.FindAll(r.Context())
+	penggunaResponse, err := controller.UserService.FindAll(r.Context())
+	if err != nil {
+		controller.renderErrorResponse(w, err)
+		return
+	}
+
 	webResponse := web.WebResponse{
 		Code:   200,
 		Status: "Ok",
@@ -50,8 +108,17 @@ func (controller *UserControllerImpl) FindAll(w http.ResponseWriter, r *http.Req
 // FindById implements PenggunaController.
 func (controller *UserControllerImpl) FindById(w http.ResponseWriter, r *http.Request, params httprouter.Params) {
 	id, err := strconv.Atoi(params.ByName("penggunaId"))
-	helper.PanicError(err)
-	penggunaResponse := controller.UserService.FindById(r.Context(), id)
+	if err != nil {
+		controller.renderErrorResponse(w, errors.New("invalid user ID"))
+		return
+	}
+
+	penggunaResponse, err := controller.UserService.FindById(r.Context(), id)
+	if err != nil {
+		controller.renderErrorResponse(w, err)
+		return
+	}
+
 	webResponse := web.WebResponse{
 		Code:   200,
 		Status: "Ok",
@@ -65,14 +132,22 @@ func (controller *UserControllerImpl) Update(w http.ResponseWriter, r *http.Requ
 	penggunaUpdate := web.PenggunaUpdate{}
 	helper.ReadFromBody(r, &penggunaUpdate)
 	id, err := strconv.Atoi(params.ByName("penggunaId"))
-	helper.PanicError(err)
+	if err != nil {
+		controller.renderErrorResponse(w, errors.New("invalid user ID"))
+		return
+	}
 	penggunaUpdate.Id = id
-	controller.UserService.Update(r.Context(), penggunaUpdate)
-	helper.PanicError(err)
+
+	rUpdate, err := controller.UserService.Update(r.Context(), penggunaUpdate)
+	if err != nil {
+		controller.renderErrorResponse(w, err)
+		return
+	}
+
 	webResponse := web.WebResponse{
 		Code:   200,
 		Status: "Ok",
-		Data:   "Data Berhasil Diupdate",
+		Data:   rUpdate,
 	}
 	helper.WriteToResponse(w, webResponse)
 }

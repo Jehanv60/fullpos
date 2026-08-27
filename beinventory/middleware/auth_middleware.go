@@ -6,11 +6,17 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/Jehanv60/helper"
+	"github.com/Jehanv60/model/domain"
 	"github.com/Jehanv60/model/web"
 	"github.com/Jehanv60/util"
 )
+
+type ctxKey string
+
+const ContextAuthUserKey ctxKey = "auth_user"
 
 type AuthMiddleware struct {
 	Handler http.Handler
@@ -22,17 +28,33 @@ func NewAuthMiddleware(handler http.Handler) *AuthMiddleware {
 	}
 }
 
+func LoggingMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		log.Println("LOG", "method", r.Method, "path", r.URL.Path, "host", r.Host, "header", r.Header)
+		log.Println("LOG", "body", r.Body, "form", r.Form, "from", r.Response, "url", r.URL)
+		next.ServeHTTP(w, r)
+		log.Println("Time", time.Since(start))
+	})
+}
+
+func WithAuthContext(ctx context.Context, jwt *util.AuthJwt) context.Context {
+	return context.WithValue(ctx, ContextAuthUserKey, &domain.Login{
+		Id:       jwt.Id,
+		Username: jwt.Username,
+	})
+}
+
 func (middleware *AuthMiddleware) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var Token = os.Getenv("Token")
 	url := strings.TrimPrefix(r.URL.Path, "/api/")
 	tokenn, err := r.Cookie(Token)
 	if r.Method == "POST" {
 		switch url {
-		case "login", "pengguna", "logout":
+		case "login", "pengguna":
 			middleware.Handler.ServeHTTP(w, r)
 			return
 			// default:
-			// if err != nil {
 			// 	w.Header().Set("Content-Type", "application/json")
 			// 	w.WriteHeader(http.StatusUnauthorized)
 			// 	webResponse := web.WebResponse{
@@ -40,10 +62,6 @@ func (middleware *AuthMiddleware) ServeHTTP(w http.ResponseWriter, r *http.Reque
 			// 		Status: "Mohon Untuk Login",
 			// 	}
 			// 	helper.WriteToResponse(w, webResponse)
-			// 	return
-			// }
-			//ketika cookie sudah punya kemudian ingin post yang lain
-			// middleware.Handler.ServeHTTP(w, r)
 			// return
 		}
 	}
@@ -68,10 +86,13 @@ func (middleware *AuthMiddleware) ServeHTTP(w http.ResponseWriter, r *http.Reque
 		})
 		return
 	}
-	//ini karena id berupa string dari cookies
-	// rAtoi, err := strconv.Atoi(rTokenJwt.Id)
-	// helper.PanicError(err)
-	ctx := context.WithValue(r.Context(), "id", rTokenJwt.Id)
-	log.Println("middleware", rTokenJwt, ctx)
-	middleware.Handler.ServeHTTP(w, r.WithContext(ctx))
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+	rCtx := WithAuthContext(ctx, rTokenJwt)
+	// ctx := context.WithValue(r.Context(), ContextAuthUserKey, &domain.Login{
+	// 	Id:       rTokenJwt.Id,
+	// 	Username: rTokenJwt.Username,
+	// })
+	middleware.Handler.ServeHTTP(w, r.WithContext(rCtx))
+	// middleware.Handler.ServeHTTP(w, r)
 }

@@ -8,16 +8,21 @@ import (
 )
 
 func ErrorHandler(w http.ResponseWriter, r *http.Request, err interface{}) {
-	if notFoundError(w, err) {
+	switch e := err.(type) {
+	case NotFound:
+		renderError(w, http.StatusNotFound, "Not Found", e.Message)
 		return
-	}
-	if sameNotEqual(w, err) {
+	case NotEqual:
+		renderError(w, http.StatusBadRequest, "Bad Request", e.Message)
 		return
-	}
-	if sameFoundError(w, err) {
+	case SameFound:
+		renderError(w, http.StatusConflict, "Conflict", e.Message)
 		return
-	}
-	if validationError(w, err) {
+	case ValidateFound:
+		validationErrorResponse(w, e)
+		return
+	case *ErrorResponse:
+		renderError(w, http.StatusBadRequest, "Validation Error", e.Errors)
 		return
 	}
 	internalServerError(w, err)
@@ -46,85 +51,47 @@ func MethodNotAllowed() http.HandlerFunc {
 	}
 }
 
-func validationError(w http.ResponseWriter, err interface{}) bool {
-	exception, ok := err.(ValidateFound)
-	if ok {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusBadRequest)
-		var result []string
-		for _, errVal := range exception.Error {
-			result = append(result, errVal.Error())
-		}
-		webResponse := web.WebResponse{
-			Code:   http.StatusBadRequest,
-			Status: "Bad Request",
-			Data:   result,
-		}
-		helper.WriteToResponse(w, webResponse)
-		return true
-	} else {
-		return false
+func renderError(w http.ResponseWriter, code int, status string, data interface{}) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	webResponse := web.WebResponse{
+		Code:   code,
+		Status: status,
+		Data:   data,
 	}
+	helper.WriteToResponse(w, webResponse)
 }
 
-func notFoundError(w http.ResponseWriter, err interface{}) bool {
-	exception, ok := err.(NotFound)
-	if ok {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusNotFound)
-		webResponse := web.WebResponse{
-			Code:   http.StatusNotFound,
-			Status: "Not Found",
-			Data:   exception.Error,
-		}
-		helper.WriteToResponse(w, webResponse)
-		return true
-	} else {
-		return false
+func validationErrorResponse(w http.ResponseWriter, exception ValidateFound) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusBadRequest)
+	var result []string
+	for _, errVal := range exception.Errors {
+		result = append(result, errVal.Error())
 	}
-}
-
-func sameFoundError(w http.ResponseWriter, err interface{}) bool {
-	exception, ok := err.(SameFound)
-	if ok {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusFound)
-		webResponse := web.WebResponse{
-			Code:   http.StatusFound,
-			Status: "Status Found",
-			Data:   exception.Error,
-		}
-		helper.WriteToResponse(w, webResponse)
-		return true
-	} else {
-		return false
+	webResponse := web.WebResponse{
+		Code:   http.StatusBadRequest,
+		Status: "Validation Error",
+		Data:   result,
 	}
-}
-
-func sameNotEqual(w http.ResponseWriter, err interface{}) bool {
-	exception, ok := err.(NotEqual)
-	if ok {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusBadRequest)
-		webResponse := web.WebResponse{
-			Code:   http.StatusBadRequest,
-			Status: "Bad Request",
-			Data:   exception.Error,
-		}
-		helper.WriteToResponse(w, webResponse)
-		return true
-	} else {
-		return false
-	}
+	helper.WriteToResponse(w, webResponse)
 }
 
 func internalServerError(w http.ResponseWriter, err interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusInternalServerError)
+
+	var data interface{}
+	if e, ok := err.(error); ok {
+		data = e.Error()
+	} else {
+		data = err
+	}
+
 	webResponse := web.WebResponse{
 		Code:   http.StatusInternalServerError,
 		Status: "Internal Server error",
-		Data:   err,
+		Data:   data,
 	}
 	helper.WriteToResponse(w, webResponse)
 }

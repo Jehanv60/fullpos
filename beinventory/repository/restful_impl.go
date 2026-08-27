@@ -8,14 +8,15 @@ import (
 )
 
 type ProductRepository interface {
-	Save(ctx context.Context, tx *sql.Tx, product domain.Product, idUser int) domain.Product
+	Save(ctx context.Context, tx *sql.Tx, product domain.Product) (domain.Product, error)
 	Update(ctx context.Context, tx *sql.Tx, product domain.Product, idUser int) domain.Product
 	Updates(ctx context.Context, tx *sql.Tx, product []domain.Product, idUser int) error
 	Delete(ctx context.Context, tx *sql.Tx, product domain.Product, idUser int)
 	FindById(ctx context.Context, tx *sql.Tx, productId int, idUser int) domain.Product
-	FindByNameRegister(ctx context.Context, tx *sql.Tx, codeproduct string, idUser int) domain.Product
+	FindByNameRegister(ctx context.Context, tx *sql.Tx, codeproduct string, authContext *domain.Login) domain.Product
 	FindByIdCode(ctx context.Context, tx *sql.Tx, codeproduct string, productId int, idUser int) domain.Product
 	FindAll(ctx context.Context, tx *sql.Tx, idUser int) []domain.Product
+	FindByCodes(ctx context.Context, tx *sql.Tx, codes []string, idUser int) ([]domain.Product, error)
 }
 
 type PenggunaRepository interface {
